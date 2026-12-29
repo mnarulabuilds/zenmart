@@ -2,7 +2,15 @@
 
 Use Node 24.12 or newer. Run commands from the zenmart directory. The standalone Node HTTP service uses PostgreSQL through pg or local embedded PostgreSQL through PGlite. It shares the store validation rules with Expo. No server package is imported into the storefront.
 
-## Local setup in PowerShell
+## Open your existing shop
+
+Run `npm run dev` from the zenmart folder in a terminal. It starts the local API, [merchant dashboard](http://127.0.0.1:4000/admin) and [connected storefront](http://localhost:8081) together. Stop existing API and Expo processes before using this command. For another existing shop set EXPO_PUBLIC_STORE_ID to its ID before startup. Set WEB_PORT when 8081 is unavailable.
+
+Sign in with the owner email and password. Choose the shop, then **Storefront**. Save draft keeps changes private. Publish changes updates the database. Reload the connected storefront to see the published version. Running npm run web alone without EXPO_PUBLIC_API_URL displays fixtures.
+
+If the server is unreachable, check both ports first. A rejected login means the supplied credentials did not match. For a forgotten local owner password, stop all processes using the embedded database, run `npm run reset-owner` in an interactive terminal, enter the owner's email, and confirm with RESET. Save the new password immediately, then restart with `npm run dev`. This invalidates the old password and all sessions for that account across its shops. It preserves memberships, products, drafts and settings. It cannot create accounts or grant owner access. This command is for a trusted local operator only.
+
+## First-time setup and separate processes in PowerShell
 
 For an owner login, run the following once before starting the API. Substitute your email. The command prints a generated password once. Save it in a password manager. No email is sent. Skip provisioning for anonymous browsing.
 

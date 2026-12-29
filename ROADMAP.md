@@ -1,6 +1,22 @@
 # Zenmart commerce platform
 
-The [storefront foundation](./STOREFRONT.md), [Phase 2 backend](./BACKEND.md) and [Phase 3 merchant dashboard](./BACKEND.md#merchant-dashboard) are implemented. [Phase 4 product and inventory management](./CATALOG.md) is available. Checkout and payment integration are next. The delivery sequence below describes broader product capabilities across implementation phases.
+## Progress by phase
+
+| Phase | Status | Remaining work |
+| --- | --- | --- |
+| 1. [Storefront](./STOREFRONT.md) | Working | Resolve shops from custom domains or public shop links. Add independent collections, currency management and custom page templates. |
+| 2. [Backend and accounts](./BACKEND.md) | Working locally | Hosted PostgreSQL rollout, dedicated migrations, MFA, self-service recovery and customer accounts. |
+| 3. [Merchant dashboard](./BACKEND.md#merchant-dashboard) | Working | Self-service shop creation, email delivery for invitations, fulfillment and support permissions. |
+| 4. [Catalog and inventory](./CATALOG.md) | Working | Guest carts persist locally. Cross-device sync, checkout-time inventory reservations and production media storage remain. |
+| 5. Checkout and payments | Next | Collect addresses, delivery or pickup, calculate totals on the server, reserve inventory, create pending orders and integrate a sandbox payment provider. Handle failures and duplicate callbacks. |
+| 6. Orders and billing | Planned | Merchant processing queue, customer order history, receipts, tax invoices, cancellation, refunds, credit notes and reconciliation. |
+| 7. Delivery and tracking | Planned | Packing, dispatch, carrier connections, tracking, notifications, failed deliveries, returns and exchanges. |
+| 8. Reporting | Planned | Sales, revenue, stock trends, customer insights and report exports. Current dashboard figures cover inventory only. |
+| 9. Release readiness | Ongoing | Validate on physical devices and assistive technology, measure real-user web performance, test load and concurrent checkout, monitor failures, rehearse backup restoration and deployment rollback. |
+
+**Next acceptance test** — A shopper can complete one sandbox payment and receive one confirmation. A retry must never double-charge or deduct inventory twice. Two shoppers competing for the final unit must not both buy it.
+
+The four workflows below span multiple implementation phases.
 
 Proposed scope for the first release is independent shops sharing one platform. Each checkout belongs to one shop. A marketplace with multiple sellers in one order would also need seller onboarding, split payments, settlements and seller-specific returns. Decide that scope before finalizing payment contracts.
 

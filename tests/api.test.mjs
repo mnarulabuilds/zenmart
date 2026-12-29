@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { api } from "../server/api.mjs";
 import { connect } from "../server/db.mjs";
-import { provision, secret } from "../server/identity.mjs";
+import { login, provision, resetOwner, secret } from "../server/identity.mjs";
 import { defaultStore } from "../src/store/config.ts";
 import { products } from "../src/data/products.ts";
 
@@ -182,5 +182,17 @@ test("PostgreSQL storefront and management API", async t => {
     const expired = await signIn(owner);
     await db.query("UPDATE sessions SET expires_at=now()");
     await request("me", 401, "GET", expired);
+  });
+  await t.test("local password recovery preserves shop access and revokes sessions", async () => {
+    const before = (await db.query("SELECT * FROM memberships ORDER BY account_id,shop_id")).rows;
+    const oldSession = await login(db, owner, password);
+    const replacement = secret();
+    await assert.rejects(resetOwner(db, staff, replacement), /No local owner/);
+    await resetOwner(db, owner, replacement);
+    await request("me", 401, "GET", oldSession);
+    assert.equal(await login(db, owner, password), null);
+    const newSession = await login(db, owner, replacement);
+    assert.equal((await request(path, 200, "GET", newSession)).role, "owner");
+    assert.deepEqual((await db.query("SELECT * FROM memberships ORDER BY account_id,shop_id")).rows, before);
   });
 });

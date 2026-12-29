@@ -57,6 +57,20 @@ export async function provision(db, { email, password, settings, products = [], 
   });
 }
 
+// Operator-only recovery. Never expose this function through a public route.
+export async function resetOwner(db, email, password) {
+  check(typeof password === "string" && password.length >= 15 && password.length <= 256, "Invalid password length.");
+  const hash = await passwordHash(password);
+  await db.transaction(async tx => {
+    const { rows: [account] } = await tx.query(
+      `UPDATE accounts SET password_hash=$1 WHERE email=$2 AND EXISTS
+        (SELECT 1 FROM memberships WHERE account_id=accounts.id AND role='owner')
+        RETURNING id`, [hash, normalize(email)]);
+    check(account, "No local owner account matches this email.");
+    await tx.query("DELETE FROM sessions WHERE account_id=$1", [account.id]);
+  });
+}
+
 export async function login(db, email, password) {
   const { rows: [user] } = await db.query("SELECT id,password_hash FROM accounts WHERE email=$1", [normalize(email)]);
   const [salt, expected] = user?.password_hash.split(":") ?? [secret(), "00".repeat(64)];

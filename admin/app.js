@@ -27,16 +27,23 @@ function message(text = "", error = false) {
 }
 
 async function request(path, method = "GET", body) {
-  const response = await fetch("/v1/" + path, {
-    method, signal: AbortSignal.timeout(15000),
-    headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
-    body: JSON.stringify(body),
-  });
+  let response;
+  try {
+    response = await fetch("/v1/" + path, {
+      method, signal: AbortSignal.timeout(15000),
+      headers: { "Content-Type": "application/json", ...(token && { Authorization: "Bearer " + token }) },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new Error("Unable to reach Zenmart. Check that the API is running and try again.");
+  }
   if (!response.ok) {
     if (response.status === 401 && token) reset();
     const reason = {
       400: "Check the store details and color contrast.",
-      401: "Sign in again. Check your email and password.",
+      401: path === "session" && method === "POST" ?
+        "The email or password was not accepted. Check the saved login or ask the server operator to reset it." :
+        "Your session has expired. Please sign in again.",
       403: "You do not have permission for this action.",
       404: "Store or existing account not found.",
       409: path.endsWith("/members") ? "This account already belongs to the team." :
@@ -112,10 +119,15 @@ function page(name) {
 for (const button of pages) button.onclick = () => { message(); page(button.dataset.page); };
 byId("customize").onclick = () => page("editor");
 
+byId("reveal").onchange = event => {
+  byId("login").elements.password.type = event.target.checked ? "text" : "password";
+};
 byId("login").onsubmit = run(async event => {
   const login = event.target;
   const credentials = Object.fromEntries(new FormData(login));
   login.elements.password.value = "";
+  login.elements.password.type = "password";
+  byId("reveal").checked = false;
   token = (await request("session", "POST", credentials)).token;
   try {
     const { memberships } = await request("me");

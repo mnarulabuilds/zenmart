@@ -54,6 +54,8 @@
     "verify": "tsc --noEmit && eslint src server scripts tests admin && npm test && npm run test:admin && npm run test:storefront",
     "test:admin": "node scripts/check-admin.mjs",
     "api": "node server/main.mjs",
+    "dev": "node server/main.mjs --connected",
+    "reset-owner": "node server/reset-owner.mjs",
     "provision": "node server/provision.mjs",
     "measure:web": "expo export --platform web --output-dir .expo/phase1 && node scripts/measure-web.mjs",
     "start": "expo start",

@@ -12,17 +12,18 @@
 <select id="shop" aria-label="Current store" hidden></select><button id="logout" hidden>Sign out</button></header>
 <p role="status" id="message"></p>
 <main>
-<form id="activate" class="panel" hidden>
+<form id="activate" method="post" class="panel" hidden>
 <h1>Join your team</h1><p>Use the email your store owner invited and create a password of at least 15 characters.</p>
 <label>Invited email<input type="email" name="email" required autocomplete="username"></label>
 <label>New password<input type="password" minlength="15" maxlength="256" name="password" required autocomplete="new-password"></label>
 <button class="primary">Activate staff account</button>
 </form>
-<form id="login" class="panel">
+<form id="login" method="post" class="panel">
 <small>MERCHANT ACCESS</small><h1>Manage your store</h1>
 <p>Sign in with your owner or staff account.</p>
 <label>Email address<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
 <label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label>
+<label><input type="checkbox" id="reveal"> Show password</label>
 <button class="primary">Sign in</button>
 </form>
 <div id="dashboard" hidden>
