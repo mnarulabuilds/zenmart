@@ -1,5 +1,7 @@
 # Zenmart commerce platform
 
+The [storefront foundation](./STOREFRONT.md) and [Phase 2 backend](./BACKEND.md) are implemented. The next dashboard milestone will use the membership and store settings endpoints. The delivery sequence below describes broader product capabilities across implementation phases.
+
 Proposed scope for the first release is independent shops sharing one platform. Each checkout belongs to one shop. A marketplace with multiple sellers in one order would also need seller onboarding, split payments, settlements and seller-specific returns. Decide that scope before finalizing payment contracts.
 
 ## Architecture

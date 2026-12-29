@@ -14,7 +14,7 @@ sections: ["categories", "catalog"],
 columns: [1, 2, 3],
 ```
 
-The preset is selected in src/store/theme.ts at build time. This version uses the local product service and session-only cart. Store identity resets the cart provider on a shop change. There is no server-side shop isolation or publishing workflow yet.
+Without an API URL the app uses the bundled preset and fixtures. In connected mode the server supplies the selected shop's settings and products. Editing the preset does not overwrite an existing database record. See [Backend setup](./BACKEND.md) for provisioning and owner updates. The cart is session-only and resets when the shop changes.
 
 ## Regression checks
 

@@ -2,9 +2,10 @@ import { Pressable, Text } from "react-native";
 import { router } from "expo-router";
 import type { Product } from "@/types/product";
 import { ProductImage } from "./StoreUI";
-import { ui, store } from "@/store/theme";
+import { useStoreTheme } from "@/store/theme";
 
 export default function ProductCard({ product }: { product: Product }) {
+  const { ui, store } = useStoreTheme();
   const price = store.formatPrice(product.price);
   return (
     <Pressable accessibilityRole="link"

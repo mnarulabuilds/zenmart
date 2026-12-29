@@ -2,9 +2,10 @@ import { FlatList, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Button, ProductImage } from "@/components/StoreUI";
 import { useCart, useCartDispatch } from "@/context/CartContext";
-import { store, ui } from "@/store/theme";
+import { useStoreTheme } from "@/store/theme";
 
 export default function CartScreen() {
+  const { store, ui } = useStoreTheme();
   const { items, totalPrice, totalQuantity } = useCart();
   const dispatch = useCartDispatch();
   return (

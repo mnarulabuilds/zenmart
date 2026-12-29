@@ -4,7 +4,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Button, ProductImage } from "@/components/StoreUI";
 import { useCart, useCartDispatch } from "@/context/CartContext";
 import { productService } from "@/services/productService";
-import { store, ui } from "@/store/theme";
+import { useStoreTheme } from "@/store/theme";
 import type { Product } from "@/types/product";
 
 export default function ProductDetailsScreen() {
@@ -13,6 +13,7 @@ export default function ProductDetailsScreen() {
 }
 
 function Details({ id }: { id: string }) {
+  const { store, ui } = useStoreTheme();
   const [product, setProduct] = useState<Product | null>();
   const [failed, setFailed] = useState(false);
   const { items } = useCart();

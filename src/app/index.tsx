@@ -5,9 +5,10 @@ import { Button } from "@/components/StoreUI";
 import { productService } from "@/services/productService";
 import type { Product } from "@/types/product";
 import { gridColumns } from "@/store/config";
-import { colors, store, ui } from "@/store/theme";
+import { useStoreTheme } from "@/store/theme";
 
 export default function HomeScreen() {
+  const { colors, store, ui } = useStoreTheme();
   const { width, fontScale } = useWindowDimensions();
   const columns = gridColumns(store, width, fontScale);
   const [products, setProducts] = useState<Product[]>();
