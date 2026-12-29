@@ -1,136 +1,63 @@
-import ProductCard from "@/components/ProductCard";
-import { productService } from "@/services/productService";
-import { Product } from "@/types/product";
 import { useEffect, useState } from "react";
-import { useRouter } from "expo-router";
-import {
-  View,
-  Text,
-  FlatList,
-  StyleSheet,
-  ActivityIndicator,
-  useWindowDimensions,
-} from "react-native";
-import { useCart } from "@/context/CartContext";
-import { Pressable } from "react-native";
+import { ActivityIndicator, FlatList, Text, View, useWindowDimensions } from "react-native";
+import ProductCard from "@/components/ProductCard";
+import { Button } from "@/components/StoreUI";
+import { productService } from "@/services/productService";
+import type { Product } from "@/types/product";
+import { gridColumns } from "@/store/config";
+import { colors, store, ui } from "@/store/theme";
 
 export default function HomeScreen() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const router = useRouter();
-  const { width } = useWindowDimensions();
-  const { totalQuantity } = useCart();
-
-  const columns =
-    width >= 1200 ? 4 :
-      width >= 768 ? 3 : 2;
+  const { width, fontScale } = useWindowDimensions();
+  const columns = gridColumns(store, width, fontScale);
+  const [products, setProducts] = useState<Product[]>();
+  const [category, setCategory] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [attempt, retry] = useState(0);
 
   useEffect(() => {
-    async function loadProducts() {
-      try {
-        const data = await productService.getProducts();
-        setProducts(data);
-      } catch {
-        setError("Unable to load products");
-      } finally {
-        setLoading(false);
-      }
-    }
+    let active = true;
+    productService.getProducts()
+      .then(data => { if (active) setProducts(data); })
+      .catch(() => { if (active) setFailed(true); });
+    return () => { active = false; };
+  }, [attempt]);
 
-    loadProducts();
-  }, []);
-
-  if (loading) {
-    return (
-      <View style={styles.center}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
-  }
-
-  if (error) {
-    return (
-      <View style={styles.center}>
-        <Text>{error}</Text>
-      </View>
-    );
-  }
+  if (failed) return <View style={ui.content}>
+    <Text accessibilityRole="alert" style={ui.body}>Unable to load products.</Text>
+    <Button text="Retry" onPress={() => { setFailed(false); retry(attempt + 1); }} />
+  </View>;
+  if (!products) return <ActivityIndicator accessibilityLabel="Loading products" />;
+  const choices = ["", ...new Set(products.map(p => p.category))];
+  const visible = category ? products.filter(p => p.category === category) : products;
 
   return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <Text style={styles.logo}>ZenMart</Text>
-
-        <Text style={styles.subtitle}>
-          Everything you need, in one place.
-        </Text>
-
-        <Pressable
-          onPress={() => router.push("/cart")}
-          style={{
-            backgroundColor: "#ffffff",
-            padding: 12,
-            borderRadius: 8,
-            marginTop: 12,
-            alignSelf: "flex-start",
-          }}
-        >
-          <Text>🛒 Cart ({totalQuantity})</Text>
-        </Pressable>
-      </View>
-
-      <FlatList
-        key={columns}
-        data={products}
-        numColumns={columns}
-        keyExtractor={(item) => item.id}
-        contentContainerStyle={styles.grid}
-        columnWrapperStyle={styles.row}
-        renderItem={({ item }) => (
-          <ProductCard
-            product={item}
-            onPress={(product) =>
-              router.push({
-                pathname: "/product/[id]",
-                params: { id: product.id },
-              })
-            }
-          />
-        )}
-      />
-    </View>
+    <FlatList style={ui.page} contentContainerStyle={ui.content}
+      key={columns} numColumns={columns} columnWrapperStyle={columns > 1 ? { gap: 12 } : undefined}
+      data={visible} keyExtractor={item => item.id}
+      ListHeaderComponent={<View style={{ gap: 16 }}>
+        {store.sections.map(section => {
+          if (section === "banner") return (
+            <View key={section} style={[ui.panel, { backgroundColor: colors.accent, padding: 24 }]}>
+              <Text accessibilityRole="header" style={[ui.title, { color: colors.paper }]}>{store.banner.title}</Text>
+              <Text style={[ui.body, { color: colors.paper }]}>{store.banner.subtitle}</Text>
+            </View>
+          );
+          if (section === "categories") return (
+            <View key={section} style={ui.row}>
+              {choices.map(choice => <Button key={choice} text={choice || "All"}
+                selected={category === choice} outline={category !== choice}
+                onPress={() => setCategory(choice)} />)}
+            </View>
+          );
+          return <Text key={section} accessibilityRole="header" accessibilityLiveRegion="polite"
+            style={ui.heading}>{category || "All products"} ({visible.length})</Text>;
+        })}
+      </View>}
+      ListEmptyComponent={<Text style={ui.body}>No products available.</Text>}
+      renderItem={({ item }) => (
+        <View style={{ flex: 1 / columns }}><ProductCard product={item} /></View>
+      )}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#f8fafc",
-  },
-  header: {
-    padding: 20,
-    backgroundColor: "#0f172a",
-  },
-  logo: {
-    fontSize: 28,
-    fontWeight: "bold",
-    color: "#ffffff",
-  },
-  subtitle: {
-    color: "#cbd5e1",
-    marginTop: 4,
-  },
-  grid: {
-    padding: 16,
-    gap: 16,
-  },
-  row: {
-    gap: 16,
-  },
-  center: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-});

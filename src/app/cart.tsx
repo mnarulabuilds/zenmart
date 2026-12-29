@@ -1,173 +1,44 @@
-import {
-  View,
-  Text,
-  Image,
-  Pressable,
-  FlatList,
-  StyleSheet,
-} from "react-native";
-
-import { useRouter } from "expo-router";
-import { useCart } from "@/context/CartContext";
+import { FlatList, Text, View } from "react-native";
+import { router } from "expo-router";
+import { Button, ProductImage } from "@/components/StoreUI";
+import { useCart, useCartDispatch } from "@/context/CartContext";
+import { store, ui } from "@/store/theme";
 
 export default function CartScreen() {
-  const router = useRouter();
-
-  const {
-    items,
-    totalPrice,
-    totalQuantity,
-    increment,
-    decrement,
-    removeItem,
-  } = useCart();
-
+  const { items, totalPrice, totalQuantity } = useCart();
+  const dispatch = useCartDispatch();
   return (
-    <View style={styles.container}>
-      <Text style={styles.heading}>
-        Shopping Cart ({totalQuantity})
-      </Text>
-
-      <FlatList
-        data={items}
-        keyExtractor={(item) => item.product.id}
-        contentContainerStyle={{ gap: 12 }}
-        ListEmptyComponent={
-          <View style={{ gap: 20, padding: 20 }}>
-            <Text>Your cart is empty.</Text>
-
-            <Pressable onPress={() => router.push("/")}>
-              <Text>Continue Shopping</Text>
-            </Pressable>
-          </View>
-        }
-        renderItem={({ item }) => (
-          <View style={styles.card}>
-            <Image
-              source={{ uri: item.product.image }}
-              style={styles.image}
-            />
-
-            <View style={styles.details}>
-              <Text style={styles.name}>
-                {item.product.name}
-              </Text>
-
-              <Text>
-                ₹{item.product.price.toLocaleString("en-IN")}
-              </Text>
-
-              <View style={styles.controls}>
-                <Pressable
-                  style={styles.quantityButton}
-                  onPress={() => decrement(item.product.id)}
-                >
-                  <Text>−</Text>
-                </Pressable>
-
-                <Text>{item.quantity}</Text>
-
-                <Pressable
-                  style={styles.quantityButton}
-                  disabled={item.quantity >= item.product.stock}
-                  onPress={() => increment(item.product.id)}
-                >
-                  <Text>+</Text>
-                </Pressable>
-              </View>
-
-              <Pressable
-                onPress={() => removeItem(item.product.id)}
-              >
-                <Text style={styles.remove}>Remove</Text>
-              </Pressable>
+    <FlatList style={[ui.page, { maxWidth: 720 }]} contentContainerStyle={ui.content}
+      data={items} keyExtractor={item => item.product.id}
+      ListEmptyComponent={<View style={ui.panel}>
+        <Text style={ui.heading} accessibilityLiveRegion="polite">Your cart is empty.</Text>
+        <Button text="Browse products" onPress={() => router.dismissTo("/")} />
+      </View>}
+      renderItem={({ item: { product, quantity } }) => (
+        <View style={ui.panel}>
+          <View style={ui.row}>
+            <View style={{ width: 72 }}><ProductImage product={product} /></View>
+            <View style={{ flex: 1 }}>
+              <Text style={ui.heading}>{product.name}</Text>
+              <Text style={ui.price}>{store.formatPrice(product.price * quantity)}</Text>
             </View>
           </View>
-        )}
-      />
-
-      <View style={styles.footer}>
-        <Text style={styles.total}>
-          Total: ₹{totalPrice.toLocaleString("en-IN")}
-        </Text>
-
-        <Pressable
-          disabled={!items.length}
-          style={[
-            styles.checkout,
-            !items.length && { opacity: 0.5 },
-          ]}
-          onPress={() => router.push("/checkout")}
-        >
-          <Text style={styles.checkoutText}>
-            Proceed to Checkout
-          </Text>
-        </Pressable>
-      </View>
-    </View>
+          <View style={ui.row}>
+            <Button outline text="−" disabled={quantity === 1} label={`Decrease quantity of ${product.name}`}
+              onPress={() => dispatch({ type: "DECREMENT", id: product.id })} />
+            <Text accessibilityLiveRegion="polite" style={ui.heading}>Qty {quantity}</Text>
+            <Button outline text="+" disabled={quantity >= product.stock} label={`Increase quantity of ${product.name}`}
+              onPress={() => dispatch({ type: "INCREMENT", id: product.id })} />
+            <Button outline text="Remove" label={`Remove ${product.name}`}
+              onPress={() => dispatch({ type: "REMOVE_ITEM", id: product.id })} />
+          </View>
+        </View>
+      )}
+      ListFooterComponent={items.length ? <View style={ui.panel}>
+        <Text style={ui.heading} accessibilityLiveRegion="polite">Subtotal ({totalQuantity}) · {store.formatPrice(totalPrice)}</Text>
+        <Text style={ui.body}>Checkout is not available yet.</Text>
+        <Button text="Continue shopping" onPress={() => router.dismissTo("/")} />
+      </View> : undefined}
+    />
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 16,
-    gap: 16,
-    backgroundColor: "#f8fafc",
-  },
-  heading: {
-    fontSize: 24,
-    fontWeight: "bold",
-  },
-  card: {
-    flexDirection: "row",
-    padding: 12,
-    gap: 16,
-    backgroundColor: "#ffffff",
-    borderRadius: 12,
-  },
-  image: {
-    width: 100,
-    height: 100,
-    borderRadius: 8,
-  },
-  details: {
-    flex: 1,
-    gap: 8,
-  },
-  name: {
-    fontSize: 16,
-    fontWeight: "600",
-  },
-  controls: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-  },
-  quantityButton: {
-    backgroundColor: "#e2e8f0",
-    padding: 10,
-    borderRadius: 6,
-  },
-  remove: {
-    color: "#dc2626",
-  },
-  footer: {
-    paddingVertical: 16,
-    gap: 16,
-  },
-  total: {
-    fontSize: 24,
-    fontWeight: "bold",
-  },
-  checkout: {
-    backgroundColor: "#15803d",
-    padding: 16,
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  checkoutText: {
-    color: "#ffffff",
-    fontWeight: "bold",
-  },
-});
