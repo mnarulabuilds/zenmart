@@ -6,11 +6,12 @@ import { useStoreTheme } from "@/store/theme";
 
 export default function CartScreen() {
   const { store, ui } = useStoreTheme();
-  const { items, totalPrice, totalQuantity } = useCart();
+  const { items, totalPrice, totalQuantity, notice } = useCart();
   const dispatch = useCartDispatch();
   return (
     <FlatList style={[ui.page, { maxWidth: 720 }]} contentContainerStyle={ui.content}
       data={items} keyExtractor={item => item.product.id}
+      ListHeaderComponent={notice ? <Text accessibilityRole="alert" style={ui.body}>{notice}</Text> : undefined}
       ListEmptyComponent={<View style={ui.panel}>
         <Text style={ui.heading} accessibilityLiveRegion="polite">Your cart is empty.</Text>
         <Button text="Browse products" onPress={() => router.dismissTo("/")} />

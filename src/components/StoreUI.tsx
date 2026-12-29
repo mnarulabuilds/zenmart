@@ -27,6 +27,6 @@ export function Button({ text, label, disabled, selected, outline, onPress }: Bu
 
 export function ProductImage({ product }: { product: Product }) {
   const { styles } = useStoreTheme();
-  return <Image source={product.image} accessible={false} contentFit="cover"
+  return <Image source={product.image} accessible={!!product.alt} accessibilityLabel={product.alt} contentFit="cover"
     recyclingKey={product.id} style={styles.image} />;
 }

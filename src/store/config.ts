@@ -6,6 +6,8 @@ export interface StoreConfig {
   locale: string;
   currency: string;
   accent: string;
+  logo?: string;
+  font?: "system" | "serif" | "mono";
   radius: number;
   banner: { title: string; subtitle: string };
   sections: Section[];

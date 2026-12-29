@@ -17,6 +17,14 @@ async function request(path: string) {
   }
 }
 
+function media(path: string) {
+  return path.startsWith("/v1/") ? base + path : path;
+}
+
+function normalize(p: Product) {
+  return { ...p, image: media(p.image) };
+}
+
 export async function loadStore(): Promise<StoreConfig> {
   if (!remote) {
     if (shopId !== defaultStore.id) throw new Error("Missing API URL");
@@ -27,30 +35,33 @@ export async function loadStore(): Promise<StoreConfig> {
   if (!response.ok) throw new Error("Store unavailable");
   const config = await response.json();
   if (config.id !== shopId) throw new Error("Unexpected store");
+  if (config.logo) config.logo = media(config.logo);
   return config;
 }
 
-async function getProducts(): Promise<Product[]> {
-  if (!remote) return products;
-  const response = await request("/products");
-  if (!response.ok) throw new Error("Products unavailable");
-  return response.json();
-}
+export type CatalogPage = { items: Product[]; total: number; categories: string[]; page: number; limit: number };
 
 export const productService = {
-  getProducts,
+  async catalog(page: number, q: string, category: string): Promise<CatalogPage> {
+    const limit = 24;
+    if (!remote) {
+      const matches = products.filter(p => (!category || category === p.category) &&
+        p.name.toLowerCase().includes(q.toLowerCase()));
+      return { items: matches.slice((page - 1) * limit, page * limit), page, limit,
+        total: matches.length, categories: [...new Set(products.map(p => p.category))] };
+    }
+    const response = await request("/catalog?page=" + page + "&limit=" + limit +
+      "&q=" + encodeURIComponent(q) + "&category=" + encodeURIComponent(category));
+    if (!response.ok) throw new Error("Catalog unavailable");
+    const data: CatalogPage = await response.json();
+    return { ...data, items: data.items.map(normalize) };
+  },
   async getProductById(id: string): Promise<Product | undefined> {
     if (!remote) return products.find(product => product.id === id);
     if (!/^[A-Za-z0-9_-]+$/.test(id)) return undefined;
     const response = await request("/products/" + id);
     if (response.status === 404) return undefined;
     if (!response.ok) throw new Error("Product unavailable");
-    return response.json();
-  },
-  async searchProducts(query: string) {
-    return (await getProducts()).filter(p => p.name.toLowerCase().includes(query.toLowerCase()));
-  },
-  async getProductsByCategory(category: string) {
-    return (await getProducts()).filter(p => p.category === category);
+    return normalize(await response.json());
   },
 };

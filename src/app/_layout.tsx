@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
-import { Stack, router } from "expo-router";
+import { Stack, router, usePathname } from "expo-router";
 import { CartProvider, useCart } from "@/context/CartContext";
 import { createTheme, ThemeContext, defaultTheme } from "@/store/theme";
 import { loadStore, remote, shopId } from "@/services/productService";
@@ -14,7 +14,14 @@ function CartLink() {
 const local = !remote && shopId === defaultTheme.store.id;
 
 export default function RootLayout() {
+  const pathname = usePathname();
   const [theme, setTheme] = useState(local ? defaultTheme : undefined);
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    const page = pathname === "/cart" ? "Shopping cart" :
+      pathname.startsWith("/product/") ? "Product details" : "Shop";
+    document.title = page + " · " + (theme?.store.name ?? "Zenmart");
+  }, [theme, pathname]);
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
   useEffect(() => {

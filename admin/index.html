@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Zenmart · Store manager</title>
+<link rel="stylesheet" href="/admin/admin.css">
+<script type="module" src="/admin/app.js"></script>
+</head>
+<body>
+<header><strong><b>Z</b> Zenmart</strong><span>Store manager</span>
+<select id="shop" aria-label="Current store" hidden></select><button id="logout" hidden>Sign out</button></header>
+<p role="status" id="message"></p>
+<main>
+<form id="activate" class="panel" hidden>
+<h1>Join your team</h1><p>Use the email your store owner invited and create a password of at least 15 characters.</p>
+<label>Invited email<input type="email" name="email" required autocomplete="username"></label>
+<label>New password<input type="password" minlength="15" maxlength="256" name="password" required autocomplete="new-password"></label>
+<button class="primary">Activate staff account</button>
+</form>
+<form id="login" class="panel">
+<small>MERCHANT ACCESS</small><h1>Manage your store</h1>
+<p>Sign in with your owner or staff account.</p>
+<label>Email address<input type="email" name="email" autocomplete="username" required maxlength="254"></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required maxlength="256"></label>
+<button class="primary">Sign in</button>
+</form>
+<div id="dashboard" hidden>
+<div class="line"><h1 id="title"></h1><span id="role"></span></div>
+<nav aria-label="Store management">
+<button data-page="overview">Overview</button><button data-page="editor">Storefront</button>
+<button data-page="catalog">Products</button><button data-page="team">Team</button></nav>
+<section id="overview">
+<div class="metrics">
+<article><small>PRODUCTS</small><strong id="count"></strong></article>
+<article><small>UNITS IN STOCK</small><strong id="units"></strong></article>
+<article><small>CATEGORIES</small><strong id="categories"></strong></article>
+<article><small>LIVE VERSION</small><strong id="version"></strong></article>
+</div>
+<div class="panel"><div class="line"><h2>Catalog snapshot · first 12 items</h2><button id="customize">Edit storefront</button></div>
+<div class="scroll" tabindex="0" role="region" aria-label="Product table"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>In stock</th></tr></thead>
+<tbody id="inventory"></tbody></table></div></div>
+</section>
+<section id="editor" hidden>
+<form id="settings" class="panel">
+<h2>Storefront settings</h2>
+<p id="draftInfo"></p>
+<fieldset id="fields">
+<legend>Brand</legend>
+<label>Store logo<input name="logoFile" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label><input name="clearLogo" type="checkbox"> Remove logo</label>
+<label>Typeface<select name="font"><option value="system">System</option><option value="serif">Serif</option><option value="mono">Monospace</option></select></label>
+<label>Store name<input name="name" required maxlength="80"></label>
+<div class="line"><label>Accent color<input type="color" name="accent"></label>
+<label>Corner radius (px)<input type="number" name="radius" required min="0" max="32"></label></div>
+<p id="contrast"></p>
+<label>Banner heading<input name="headline" required maxlength="100"></label>
+<label>Banner description<textarea name="subtitle" required maxlength="250"></textarea></label>
+<h3>Homepage layout</h3>
+<label><input type="checkbox" name="banner"> Show banner</label>
+<label><input type="checkbox" name="categories"> Show categories</label>
+<label>Section order<select name="order"><option value="banner">Banner first</option><option value="categories">Categories first</option></select></label>
+<p>Drag sections to switch their order or use the selector above. Products always appear last.</p>
+<div id="orderList"></div>
+<h3>Product columns</h3>
+<div class="line"><label>Phone<input name="phone" type="number" required min="1" max="6"></label>
+<label>Tablet<input name="tablet" type="number" required min="1" max="6"></label>
+<label>Desktop<input name="desktop" type="number" required min="1" max="6"></label></div>
+</fieldset>
+<div id="actions">
+<div class="line"><button value="draft">Save draft</button><button class="primary" value="settings">Publish changes</button></div>
+<label>Load a version<select id="versions"></select></label>
+<button type="button" id="restore">Load into editor</button>
+<button type="button" id="refresh">Reload from server</button>
+</div>
+</form>
+<article class="panel preview">
+<div class="line"><h2>Live preview</h2><select id="device" aria-label="Preview width">
+<option>Phone</option><option>Tablet</option><option>Desktop</option></select></div>
+<p>Scroll across to see wider layouts. Changes stay private until published.</p>
+<div class="scroll" role="region" aria-label="Scrollable storefront preview" tabindex="0"><div id="canvas" tabindex="0" role="region" aria-label="Store preview content"></div></div>
+</article>
+</section>
+<section id="catalog" hidden>
+<div class="panel">
+<div class="line"><h2>Products &amp; inventory</h2>
+<button id="newProduct" class="primary">Add product</button></div>
+<form class="line filters" id="filters">
+<label>Search<input name="q" type="search" maxlength="100" placeholder="Product name or SKU"></label>
+<label>Category<select name="category"></select></label>
+<label>Availability<select name="stock"><option value="">Any stock</option><option value="low">Low (5 or fewer)</option><option value="out">Sold out</option></select></label>
+<button>Apply filters</button><button type="button" id="resetFilters">Reset</button>
+</form>
+<div class="scroll" tabindex="0" role="region" aria-label="Product table"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="line"><button id="prev">Previous</button><span id="range" role="status"></span><button id="next">Next</button></div>
+</div>
+<div id="tools">
+<details class="panel"><summary>Categories</summary>
+<form id="categoryForm" class="line"><label>Category name<input required maxlength="80" name="category"></label><button>Add category</button></form><div id="categoryList"></div></details>
+<details class="panel"><summary>CSV import and export</summary>
+<p>Export the full catalog for a template. Leave IDs empty for new products. Keep the header and use one row per product. Imports update matching IDs and never delete omitted products.</p>
+<button id="export">Export CSV</button>
+<label>CSV file<input type="file" id="csv" accept=".csv,text/csv"></label>
+<button id="validate">Preview import</button><div id="report" role="status" tabindex="0"></div>
+<button class="primary" id="commit" hidden>Confirm import</button></details>
+<details class="panel"><summary>Inventory history</summary><button id="log">Load recent changes</button><ol id="changes"></ol></details>
+</div>
+</section>
+<section id="team" hidden class="panel">
+<h2>Team access</h2>
+<p>Owners can publish, edit products and manage access. Catalog editors can manage products and stock. Staff can view the catalog and published settings.</p>
+<form id="add"><label>Existing Zenmart account<input name="email" type="email" required maxlength="254" placeholder="colleague@example.com"></label>
+<button class="primary">Add staff</button></form>
+<details><summary>Invite a new staff member</summary>
+<form id="invite">
+<label>New account email<input type="email" name="email" required maxlength="254"></label>
+<button value="invite">Generate invite</button>
+<button value="revoke">Cancel invite</button>
+<label id="inviteResult" hidden>Private activation link · expires in 24 hours<input id="privateLink" readonly></label>
+<p>Share the link securely with the intended person. No email is sent. Generating another link for the same address invalidates the previous one.</p>
+</form></details>
+<div id="members"></div>
+</section>
+</div>
+</main>
+<dialog id="productDialog" aria-labelledby="productTitle">
+<form id="productForm">
+<div class="line"><h2 id="productTitle">Add product</h2><button id="cancelProduct" type="button">Cancel</button></div>
+<p role="alert" id="productError"></p>
+<label>Product name<input name="name" maxlength="120" required></label>
+<label>Description<textarea name="description" maxlength="2000"></textarea></label>
+<label>Product category<input name="category" required maxlength="80" list="names"></label><datalist id="names"></datalist>
+<label>Image file · JPEG, PNG or WebP up to 3 MB<input name="upload" type="file" accept="image/jpeg,image/png,image/webp"></label>
+<label>Or image URL<input name="image" maxlength="1500" placeholder="https://"></label>
+<label>Image description<input name="alt" required maxlength="180"></label>
+<h3>Variants</h3><p>Enter a unique SKU per variant. Stock of five or fewer is marked low.</p>
+<div id="variants"></div><button type="button" id="newVariant">Add variant</button>
+<button class="primary">Save product</button>
+</form></dialog>
+</body>
+</html>

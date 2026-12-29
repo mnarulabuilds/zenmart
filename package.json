@@ -1,10 +1,18 @@
 {
   "name": "zenmart",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "main": "expo-router/entry",
+  "overrides": {
+    "@expo/fingerprint": {
+      "minimatch": "11.0.30"
+    }
+  },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@expo/ui": "~58.2.1",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "csv-parse": "^7.0.3",
+    "csv-stringify": "^6.9.0",
     "expo": "~58.1.5",
     "expo-constants": "~58.0.16",
     "expo-device": "~58.0.5",
@@ -13,6 +21,7 @@
     "expo-image": "~58.0.19",
     "expo-linking": "~58.0.18",
     "expo-router": "~58.1.2",
+    "expo-server": "58.1.2",
     "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-symbols": "~58.0.5",
@@ -27,16 +36,23 @@
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-web": "~0.21.4",
-    "react-native-worklets": "0.13.3"
+    "react-native-worklets": "0.13.3",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
+    "axe-core": "^4.14.1",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "playwright-core": "^1.66.1",
+    "serve-static": "^2.2.1",
     "typescript": "~6.0.3"
   },
   "scripts": {
     "test": "node --test tests/*.test.mjs",
+    "test:storefront": "node scripts/build-test-web.mjs && node scripts/check-storefront.mjs",
+    "verify": "tsc --noEmit && eslint src server scripts tests admin && npm test && npm run test:admin && npm run test:storefront",
+    "test:admin": "node scripts/check-admin.mjs",
     "api": "node server/main.mjs",
     "provision": "node server/provision.mjs",
     "measure:web": "expo export --platform web --output-dir .expo/phase1 && node scripts/measure-web.mjs",

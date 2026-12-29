@@ -1,3 +1,4 @@
+import { normalizeProduct } from "./catalog.mjs";
 import { mkdir, readFile } from "node:fs/promises";
 
 export async function connect({ url, directory = ".zenmart/postgres" } = {}) {
@@ -48,8 +49,9 @@ export async function seedShop(tx, settings, products, role = "owner") {
   if (added.rows.length) {
     if (role !== "owner") throw new Error("First member must be an owner");
     for (const product of products) {
+      await tx.query("INSERT INTO categories VALUES ($1,$2) ON CONFLICT DO NOTHING", [settings.id, product.category]);
       await tx.query("INSERT INTO products(shop_id,id,product) VALUES ($1,$2,$3)",
-        [settings.id, product.id, JSON.stringify(product)]);
+        [settings.id, product.id, JSON.stringify(normalizeProduct(product))]);
     }
   }
 }
