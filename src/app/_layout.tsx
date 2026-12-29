@@ -18,7 +18,7 @@ export default function RootLayout() {
   const [theme, setTheme] = useState(local ? defaultTheme : undefined);
   useEffect(() => {
     if (typeof document === "undefined") return;
-    const page = pathname === "/cart" ? "Shopping cart" :
+    const page = pathname === "/orders" ? "My orders" : pathname === "/checkout" ? "Checkout" : pathname === "/cart" ? "Shopping cart" :
       pathname.startsWith("/product/") ? "Product details" : "Shop";
     document.title = page + " · " + (theme?.store.name ?? "Zenmart");
   }, [theme, pathname]);
@@ -49,6 +49,8 @@ export default function RootLayout() {
           <Stack.Screen name="index" options={{ title: store.name, headerRight: () => <CartLink /> }} />
           <Stack.Screen name="product/[id]" options={{ title: "Product details", headerRight: () => <CartLink /> }} />
           <Stack.Screen name="cart" options={{ title: "Shopping cart" }} />
+          <Stack.Screen name="checkout" options={{ title:"Checkout" }}/>
+          <Stack.Screen name="orders" options={{ title:"My orders" }}/>
         </Stack>
       </CartProvider>
     </ThemeContext.Provider>

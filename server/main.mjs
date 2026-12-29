@@ -1,3 +1,4 @@
+import { expireOrders } from "./orders.mjs";
 import { spawn } from "node:child_process";
 import { createRequire } from "node:module";
 import { once } from "node:events";
@@ -28,11 +29,22 @@ catch (error) {
 }
 console.log("Zenmart Admin: http://" + host + ":" + server.address().port + "/admin");
 
+let sweeping = false;
+async function sweep() {
+  if (sweeping) return;
+  sweeping = true;
+  try { await expireOrders(db); }
+  catch { console.error("Unable to reconcile expired orders."); }
+  finally { sweeping = false; }
+}
+const timer = setInterval(sweep, 60000);
+void sweep();
 let web;
 let stopping = false;
 function shutdown() {
   if (stopping) return;
   stopping = true;
+  clearInterval(timer);
   if (web && web.exitCode === null) web.kill();
   server.close(async () => { await db.close(); });
 }

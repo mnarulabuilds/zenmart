@@ -1,3 +1,4 @@
+import { remote } from "@/services/productService";
 import { FlatList, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Button, ProductImage } from "@/components/StoreUI";
@@ -38,7 +39,8 @@ export default function CartScreen() {
       )}
       ListFooterComponent={items.length ? <View style={ui.panel}>
         <Text style={ui.heading} accessibilityLiveRegion="polite">Subtotal ({totalQuantity}) · {store.formatPrice(totalPrice)}</Text>
-        <Text style={ui.body}>Checkout is not available yet.</Text>
+        {remote ? <Button text="Checkout" onPress={()=>router.push("/checkout")} /> :
+          <Text style={ui.body}>This is a demo catalog. Connect the store API to enable checkout.</Text>}
         <Button text="Continue shopping" onPress={() => router.dismissTo("/")} />
       </View> : undefined}
     />

@@ -24,7 +24,7 @@ function variants(input) {
   });
 }
 
-function aggregate(product, options) {
+export function aggregate(product, options) {
   return { ...product, variants: options, price: Math.min(...options.map(v => v.price)),
     stock: options.reduce((n, v) => n + v.stock, 0), low: options.some(v => v.stock <= 5) };
 }
@@ -78,7 +78,22 @@ async function prepare(tx, shop, input, existing, upload) {
   return aggregate(product, variants(input.variants));
 }
 
-async function writeProduct(tx, shop, product) {
+async function protectReserved(tx, shop, id, next) {
+  const active = await rows(tx, `SELECT line->>'sku' AS sku FROM orders,jsonb_array_elements(data->'lines') line
+    WHERE shop_id=$1 AND line->>'id'=$2 AND data->>'status' NOT IN ('Cancelled','Expired','Returned','Delivered')`, [shop,id]);
+  check(active.every(row => next.some(v => v.sku === row.sku)), "A current order still needs this SKU.", 409);
+}
+
+export async function writeProduct(tx, shop, product, reason = "Catalog edit") {
+  const [current] = await rows(tx,"SELECT product FROM products WHERE shop_id=$1 AND id=$2",[shop,product.id]);
+  const previous = current?.product.variants ?? [];
+  if (previous.some(v => !product.variants.some(n => v.sku === n.sku))) await protectReserved(tx,shop,product.id,product.variants);
+  for (const sku of new Set([...previous,...product.variants].map(v => v.sku))) {
+    const before = previous.find(v => v.sku === sku)?.stock ?? 0;
+    const balance = product.variants.find(v => v.sku === sku)?.stock ?? 0;
+    if (before !== balance) await tx.query("INSERT INTO inventory_events(shop_id,sku,delta,balance,reason) VALUES ($1,$2,$3,$4,$5)",
+      [shop,sku,balance-before,balance,reason]);
+  }
   await tx.query("INSERT INTO categories VALUES ($1,$2) ON CONFLICT DO NOTHING", [shop, product.category]);
   await tx.query(`INSERT INTO products VALUES ($1,$2,$3)
     ON CONFLICT(shop_id,id) DO UPDATE SET product=excluded.product`, [shop, product.id, JSON.stringify(product)]);
@@ -143,6 +158,8 @@ async function inventory(tx, shop, body) {
   const [record] = await rows(tx, "SELECT product FROM products WHERE shop_id=$1 AND id=$2", [shop,id]);
   check(record, "Product not found.", 404);
   if (body.action === "delete") {
+    await protectReserved(tx,shop,id,[]);
+    for (const v of record.product.variants) await tx.query("INSERT INTO inventory_events(shop_id,sku,delta,balance,reason) VALUES ($1,$2,$3,0,'Deleted')",[shop,v.sku,-v.stock]);
     await tx.query("DELETE FROM products WHERE shop_id=$1 AND id=$2", [shop,id]);
     return { id, name: record.product.name };
   }
@@ -152,7 +169,7 @@ async function inventory(tx, shop, body) {
   check(variant && Number.isInteger(delta) && delta && variant.stock + delta >= 0 &&
     variant.stock + delta <= 999999, "Invalid SKU or stock adjustment.");
   variant.stock += delta;
-  await writeProduct(tx, shop, aggregate(record.product, record.product.variants));
+  await writeProduct(tx, shop, aggregate(record.product, record.product.variants), reason);
   return { id, sku, delta, reason, stock: variant.stock };
 }
 

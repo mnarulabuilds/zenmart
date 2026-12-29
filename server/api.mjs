@@ -1,15 +1,18 @@
+import { commerce, paymentEvent } from "./orders.mjs";
+import { customerAuth } from "./checkout.mjs";
+import { signedEvent } from "./providers.mjs";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { team } from "./team.mjs";
 import { Buffer } from "node:buffer";
-import { activate, digest, login } from "./identity.mjs";
-import { createStore } from "../src/store/config.ts";
+import { activate, digest, login, validShop } from "./identity.mjs";
+import { createStore, defaultStore } from "../src/store/config.ts";
 
 import { RequestError } from "./errors.mjs";
 import { catalogAction, catalogPage } from "./catalog.mjs";
 import { imagePath } from "./media.mjs";
 
-async function readJson(req, maximum = 16384) {
+async function readJson(req, maximum = 16384, raw = false) {
   if (req.headers["content-type"]?.split(";")[0] !== "application/json") throw new RequestError(415);
   const chunks = [];
   let size = 0;
@@ -18,6 +21,7 @@ async function readJson(req, maximum = 16384) {
     if (size > maximum) throw new RequestError(413);
     chunks.push(chunk);
   }
+  if (raw) return Buffer.concat(chunks);
   try {
     const value = JSON.parse(Buffer.concat(chunks).toString());
     if (value && typeof value === "object" && !Array.isArray(value)) return value;
@@ -44,6 +48,7 @@ function settingsUpdate(current, changes) {
 const assets = new Map([
   ["/admin", ["index.html", "text/html"]],
   ["/admin/", ["index.html", "text/html"]],
+  ["/admin/orders.js", ["orders.js", "text/javascript"]],
   ["/admin/catalog.js", ["catalog.js", "text/javascript"]],
   ["/admin/app.js", ["app.js", "text/javascript"]],
   ["/admin/admin.css", ["admin.css", "text/css"]],
@@ -51,6 +56,7 @@ const assets = new Map([
 
 export function api(db, origin = "http://localhost:8081") {
   const attempts = new Map();
+  const checkoutRequests = new Map();
   let pending = 0;
   return createServer({ requestTimeout: 15000 }, async (req, res) => {
     res.setHeader("Content-Type", "application/json");
@@ -80,18 +86,39 @@ export function api(db, origin = "http://localhost:8081") {
         res.setHeader("Referrer-Policy", "no-referrer");
         return res.end(await readFile(new URL("../admin/" + file, import.meta.url)));
       }
-      if (["/v1/session", "/v1/activate"].includes(path) && method === "POST") {
+      const route = /^\/v1\/shops\/([a-z0-9-]+)(?:\/(products|settings|members|draft|history|catalog|media|shopper|commerce|orders|stripe)(?:\/([A-Za-z0-9_-]+))?)?$/.exec(path);
+      const [, shop, resource, productId] = route ?? [];
+      if (resource==="stripe" && method==="POST" && !productId) {
+        const event=signedEvent(shop,await readJson(req,512000,true),req.headers["stripe-signature"]);
+        await paymentEvent(db,shop,event);
+        return send(200,{received:true});
+      }
+      if (resource==="commerce" && method==="POST" && !productId) {
+        const body = await readJson(req,65536);
+        if (body.action==="place") {
+          const ip=req.socket.remoteAddress;
+          const time=Date.now();
+          for (const [id,entry] of checkoutRequests) if(entry.until<=time) checkoutRequests.delete(id);
+          const entry=checkoutRequests.get(ip) ?? {count:0,until:time+60000};
+          if (++entry.count>15 || checkoutRequests.size>=10000) throw new RequestError(429,"Too many orders. Try again in a minute.");
+          checkoutRequests.set(ip,entry);
+        }
+        return send(200,await commerce(db,shop,body,null,origin));
+      }
+      if ((["/v1/session", "/v1/activate"].includes(path) || resource==="shopper" && !productId) && method === "POST") {
         const ip = req.socket.remoteAddress;
         const now = Date.now();
         for (const [key, entry] of attempts) if (entry.until <= now) attempts.delete(key);
         const entry = attempts.get(ip) ?? { count: 0, until: now + 60000 };
         if (++entry.count > 12 || pending >= 4 || attempts.size >= 10000) throw new RequestError(429);
         attempts.set(ip, entry);
-        const { email, password, code } = await readJson(req);
+        const body = await readJson(req);
+        const { email, password, code } = body;
         if (typeof password !== "string" || password.length > 256) throw new RequestError(400);
         if (pending >= 4) throw new RequestError(429);
         pending++;
         try {
+          if (resource==="shopper") return send(200,await customerAuth(db,shop,body));
           if (path === "/v1/activate") {
             await activate(db,email,password,code);
             return send(204);
@@ -102,8 +129,6 @@ export function api(db, origin = "http://localhost:8081") {
         } finally { pending--; }
       }
 
-      const route = /^\/v1\/shops\/([a-z0-9-]+)(?:\/(products|settings|members|draft|history|catalog|media)(?:\/([A-Za-z0-9_-]+))?)?$/.exec(path);
-      const [, shop, resource, productId] = route ?? [];
       const one = async (sql, params) => (await db.query(sql, params)).rows[0];
       if (resource === "media" && method === "GET" && productId) {
         const asset = await one("SELECT bytes FROM shop_media WHERE shop_id=$1 AND id=$2", [shop,productId]);
@@ -134,6 +159,9 @@ export function api(db, origin = "http://localhost:8081") {
       const session = await one("SELECT account_id FROM sessions WHERE digest=$1 AND expires_at>now()", [hash]);
       if (!session) throw new RequestError(401);
       const user = session.account_id;
+      if (resource==="orders" && !productId && method==="POST") {
+        return send(200,await commerce(db,shop,await readJson(req,65536),user,origin));
+      }
       if (resource === "catalog" && !productId && method === "POST") {
         return send(200, await catalogAction(db, shop, user, await readJson(req, 5 * 1024 * 1024)));
       }
@@ -141,9 +169,23 @@ export function api(db, origin = "http://localhost:8081") {
         await db.query("DELETE FROM sessions WHERE digest=$1", [hash]);
         return send(204);
       }
+      if (path === "/v1/shops" && method === "POST") {
+        const { id,name }=await readJson(req);
+        if(typeof id!=="string" || !validShop(id) || typeof name!=="string" || !name.trim() || name.length>80)
+          throw new RequestError(400,"Choose a store name and a lowercase store ID with letters, digits or hyphens.");
+        await db.transaction(async tx=>{
+          const ownership=await tx.query("SELECT 1 FROM memberships WHERE account_id=$1 AND role='owner' LIMIT 1 FOR UPDATE",[user]);
+          if(!ownership.rows.length) throw new RequestError(403);
+          const settings={...defaultStore,id,name:name.trim(),banner:{title:name.trim(),subtitle:"Explore our collection."}};
+          const added=await tx.query("INSERT INTO shops(id,settings) VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING id",[id,JSON.stringify(settings)]);
+          if (!added.rows.length) throw new RequestError(409,"Store ID already in use.");
+          await tx.query("INSERT INTO memberships VALUES ($1,$2,'owner')",[id,user]);
+        });
+        return send(201,{id});
+      }
       if (path === "/v1/me" && method === "GET") {
         const { rows } = await db.query("SELECT shop_id,role FROM memberships WHERE account_id=$1", [user]);
-        return send(200, { memberships: rows });
+        return send(200, { memberships: rows, storefront: origin });
       }
       if (!["settings", "members", "draft", "history"].includes(resource) || productId ||
           !["GET", "PATCH"].includes(method)) throw new RequestError(404);

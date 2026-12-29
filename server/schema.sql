@@ -97,3 +97,57 @@ CREATE TABLE IF NOT EXISTS access_history (
 CREATE INDEX IF NOT EXISTS products_name ON products (shop_id, lower(product->>'name'), id);
 CREATE INDEX IF NOT EXISTS products_category ON products (shop_id, (product->>'category'));
 CREATE INDEX IF NOT EXISTS products_variants ON products USING gin ((product->'variants') jsonb_path_ops);
+
+ALTER TABLE shops ADD COLUMN IF NOT EXISTS checkout jsonb NOT NULL DEFAULT '{}';
+CREATE TABLE IF NOT EXISTS shoppers (
+  shop_id text REFERENCES shops ON DELETE CASCADE,
+  id uuid NOT NULL,
+  email text NOT NULL,
+  password_hash text NOT NULL,
+  address jsonb,
+  PRIMARY KEY(shop_id,id),
+  UNIQUE(shop_id,email)
+);
+CREATE TABLE IF NOT EXISTS shopper_sessions (
+  shop_id text NOT NULL,
+  shopper uuid NOT NULL,
+  digest text PRIMARY KEY,
+  expires_at timestamptz NOT NULL DEFAULT now()+interval '24 hours',
+  FOREIGN KEY(shop_id,shopper) REFERENCES shoppers ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS orders (
+  shop_id text REFERENCES shops ON DELETE RESTRICT,
+  id uuid NOT NULL,
+  attempt text NOT NULL,
+  buyer text NOT NULL,
+  fingerprint text NOT NULL,
+  data jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(shop_id,id),
+  UNIQUE(shop_id, buyer, attempt)
+);
+CREATE INDEX IF NOT EXISTS orders_by_buyer ON orders(shop_id,buyer,created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_by_shop ON orders(shop_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS order_activity (
+  shop_id text NOT NULL, order_id uuid NOT NULL, version integer NOT NULL,
+  actor text NOT NULL, action text NOT NULL, happened_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(shop_id,order_id,version),
+  FOREIGN KEY(shop_id,order_id) REFERENCES orders
+);
+CREATE TABLE IF NOT EXISTS inventory_events (
+  shop_id text REFERENCES shops, sku text NOT NULL, delta integer NOT NULL,
+  balance integer NOT NULL, reason text NOT NULL, happened_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS inventory_events_by_shop ON inventory_events(shop_id,happened_at DESC);
+CREATE TABLE IF NOT EXISTS payment_events (
+  shop_id text REFERENCES shops, event_id text NOT NULL, order_id uuid NOT NULL,
+  PRIMARY KEY(shop_id,event_id)
+);
+DO $$
+BEGIN
+  INSERT INTO schema_changes VALUES ('order-roles') ON CONFLICT DO NOTHING;
+  IF FOUND THEN
+    ALTER TABLE memberships DROP CONSTRAINT IF EXISTS memberships_role_check;
+    ALTER TABLE memberships ADD CONSTRAINT memberships_role_check CHECK(role IN ('owner','catalog','staff','fulfillment','support'));
+  END IF;
+END $$;

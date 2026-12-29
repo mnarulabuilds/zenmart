@@ -1,9 +1,10 @@
+import { router } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import ProductCard from "@/components/ProductCard";
 import { Button } from "@/components/StoreUI";
-import { productService, type CatalogPage } from "@/services/productService";
+import { remote, productService, type CatalogPage } from "@/services/productService";
 import { gridColumns } from "@/store/config";
 import { useStoreTheme } from "@/store/theme";
 
@@ -55,6 +56,7 @@ export default function HomeScreen() {
       refreshing={busy} onRefresh={reload}
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={<View style={{ gap: 16 }}>
+        {remote && <View style={ui.row}><Button outline text="My orders" onPress={()=>router.push("/orders")}/></View>}
         {!!store.logo && <Image source={store.logo} contentFit="contain" accessible={false}
           style={{ height: 60, width: 160 }} />}
         <View style={ui.row}>

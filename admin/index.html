@@ -27,10 +27,19 @@
 <button class="primary">Sign in</button>
 </form>
 <div id="dashboard" hidden>
+<div class="line"><a id="storeLink" target="_blank" rel="noopener noreferrer">Open storefront ↗</a>
+<button id="newShop" hidden>Create shop</button></div>
+<dialog id="shopDialog" aria-labelledby="shopTitle"><form id="shopForm">
+<h2 id="shopTitle">New shop</h2><p>Start with an empty catalog and separate checkout settings.</p>
+<label>Shop name<input name="name" required maxlength="80"></label>
+<label>Permanent shop ID<input name="slug" required pattern="[a-z0-9][a-z0-9\-]{0,62}" placeholder="my-store"></label>
+<p role="alert" id="shopError"></p>
+<button type="button" id="closeShop">Cancel</button> <button class="primary">Create and open</button>
+</form></dialog>
 <div class="line"><h1 id="title"></h1><span id="role"></span></div>
 <nav aria-label="Store management">
 <button data-page="overview">Overview</button><button data-page="editor">Storefront</button>
-<button data-page="catalog">Products</button><button data-page="team">Team</button></nav>
+<button data-page="catalog">Products</button><button data-page="orders">Orders</button><button data-page="checkout">Checkout</button><button data-page="reports">Reports</button><button data-page="team">Team</button></nav>
 <section id="overview">
 <div class="metrics">
 <article><small>PRODUCTS</small><strong id="count"></strong></article>
@@ -107,9 +116,44 @@
 <details class="panel"><summary>Inventory history</summary><button id="log">Load recent changes</button><ol id="changes"></ol></details>
 </div>
 </section>
+<section id="orders" hidden>
+<div class="panel">
+<div class="line"><h2>Orders &amp; fulfillment</h2><button id="syncOrders">Refresh orders</button></div>
+<form class="filters line" id="orderSearch"><label>Order number or email<input name="search" type="search" maxlength="100"></label>
+<label>Queue<select name="queue"><option value="">All orders</option><option>Awaiting payment</option><option>Confirmed</option><option>Processing</option><option>Packed</option><option>Ready for pickup</option><option>Partially shipped</option><option>Shipped</option><option>Delivery failed</option><option>Delivered</option><option>Return requested</option><option>Exchange requested</option><option>Returned</option><option>Cancelled</option><option>Expired</option></select></label><button>Find orders</button></form>
+<div id="saleQueue"></div>
+<div class="line"><button id="previousOrders">Previous page</button><span id="orderPage"></span><button id="nextOrders">Next page</button></div>
+</div></section>
+<section id="checkout" hidden>
+<form id="rules" class="panel">
+<h2>Checkout settings</h2><p>Updates apply to new quotes. Existing orders keep their original prices.</p>
+<div class="settingsGrid">
+<div><h3>Shopping &amp; delivery</h3>
+<label><input name="guest" type="checkbox"> Allow guest checkout</label>
+<label><input name="delivery" type="checkbox"> Home delivery</label>
+<label>Delivery fee in store currency<input name="shipping" type="number" step=".01" min="0" required></label>
+<label>Allowed postal prefixes (comma separated)<input name="postcodes" placeholder="Blank allows all areas" maxlength="300"></label>
+<label><input name="pickup" type="checkbox"> Store pickup</label>
+<label>Pickup address<input name="location" maxlength="300"></label></div>
+<div><h3>Prices &amp; payments</h3>
+<label>Tax on discounted goods (%)<input type="number" min="0" max="100" step=".01" name="tax" required></label>
+<label>Coupon code<input name="coupon" maxlength="30"></label>
+<label>Coupon discount (%)<input name="percent" type="number" min="0" max="99" step="1"></label>
+<label><input name="cod" type="checkbox"> Cash on delivery or pickup</label>
+<label><input name="test" type="checkbox"> Local payment simulator</label>
+<label><input name="stripe" type="checkbox"> Stripe test checkout</label>
+<p id="provider"></p></div>
+</div><button class="primary">Save checkout settings</button></form></section>
+<section id="reports" hidden>
+<div class="panel"><div class="line"><h2>Store performance</h2>
+<label>Orders placed in<select id="days"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option></select></label>
+<button id="updateReport">Refresh reports</button></div>
+<p>Net collections equal payments less refunds for orders placed in this period. Sales dates use UTC. Simulated and Stripe test payments are labeled separately.</p>
+<div id="reportBody"></div></div></section>
+<dialog id="bill"><div id="billBody"></div><div class="line"><button id="printBill">Print or save PDF</button><button id="closeBill">Close document</button></div></dialog>
 <section id="team" hidden class="panel">
 <h2>Team access</h2>
-<p>Owners can publish, edit products and manage access. Catalog editors can manage products and stock. Staff can view the catalog and published settings.</p>
+<p>Owners can publish, edit products and manage access. Catalog editors can manage products and stock. Fulfillment staff can pack and dispatch orders. Support can review orders, cancel eligible orders and handle requests. Staff can view the catalog and published settings.</p>
 <form id="add"><label>Existing Zenmart account<input name="email" type="email" required maxlength="254" placeholder="colleague@example.com"></label>
 <button class="primary">Add staff</button></form>
 <details><summary>Invite a new staff member</summary>

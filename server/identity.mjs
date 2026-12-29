@@ -14,7 +14,7 @@ export const normalize = email => typeof email === "string" ? email.trim().toLow
 
 export const validEmail = email => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) && email.length <= 254;
 
-async function passwordHash(password) {
+export async function passwordHash(password) {
   const salt = secret();
   const hash = await derive(password, salt, 64, options);
   return salt + ":" + hash.toString("hex");
@@ -71,11 +71,15 @@ export async function resetOwner(db, email, password) {
   });
 }
 
+export async function matchesPassword(hash, password) {
+  const [salt, expected] = hash?.split(":") ?? [secret(), "00".repeat(64)];
+  const supplied = await derive(password, salt, 64, options);
+  return timingSafeEqual(supplied, Buffer.from(expected, "hex")) && !!hash;
+}
+
 export async function login(db, email, password) {
   const { rows: [user] } = await db.query("SELECT id,password_hash FROM accounts WHERE email=$1", [normalize(email)]);
-  const [salt, expected] = user?.password_hash.split(":") ?? [secret(), "00".repeat(64)];
-  const supplied = await derive(password, salt, 64, options);
-  if (!timingSafeEqual(supplied, Buffer.from(expected, "hex")) || !user) return null;
+  if (!await matchesPassword(user?.password_hash, password)) return null;
   const token = secret();
   await db.query("DELETE FROM sessions WHERE expires_at <= now()");
   await db.query("INSERT INTO sessions VALUES ($1,$2,now()+interval '8 hours')", [digest(token), user.id]);

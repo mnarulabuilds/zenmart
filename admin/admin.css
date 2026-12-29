@@ -85,3 +85,20 @@ summary{cursor:pointer;font-weight:700;padding:6px}
 #orderList div{padding:10px 14px;margin-bottom:6px;border-radius:8px;background:#eef5f3;cursor:grab}
 #orderList div:active{cursor:grabbing}
 #changes{overflow-wrap:anywhere}
+
+.settingsGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,310px),1fr));gap:24px;margin-bottom:24px}
+#saleQueue details{margin:20px 0;border:1px solid var(--line);border-radius:14px;padding:16px;overflow-wrap:anywhere}
+#saleQueue summary{font-weight:600;padding:8px;cursor:pointer}
+#saleQueue .line{justify-content:flex-start;margin-top:12px}
+#saleQueue ol{border-left:3px solid var(--line);padding-left:28px}
+#reportBody .metrics{margin-top:20px}
+#reportBody strong{font-size:clamp(17px,2vw,28px);overflow-wrap:anywhere}
+#reportBody h3{margin-top:30px}
+#billBody{overflow-wrap:anywhere}
+@media print {
+ body:has(#bill[open]) *{visibility:hidden}
+ #bill[open],#billBody,#billBody *{visibility:visible!important}
+ #bill[open]{position:absolute;inset:0 auto auto 0;width:100%;max-height:none;overflow:visible;margin:0}
+ #bill button{display:none}
+ #bill::backdrop{background:white}
+}

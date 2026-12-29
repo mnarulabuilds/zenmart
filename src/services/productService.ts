@@ -3,9 +3,18 @@ import { defaultStore, type StoreConfig } from "@/store/config";
 import type { Product } from "@/types/product";
 
 const base = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "");
-export const shopId = process.env.EXPO_PUBLIC_STORE_ID || defaultStore.id;
+function selectedShop() {
+  const fallback = process.env.EXPO_PUBLIC_STORE_ID || defaultStore.id;
+  if (!base || typeof document === "undefined") return fallback;
+  const explicit = new URLSearchParams(window.location.search).get("shop");
+  const key = "zenmart:shop:" + base;
+  const id = explicit ?? sessionStorage.getItem(key) ?? fallback;
+  if (/^[a-z0-9][a-z0-9-]{0,62}$/.test(id)) sessionStorage.setItem(key,id);
+  return id;
+}
+export const shopId = selectedShop();
 export const remote = Boolean(base);
-const endpoint = base + "/v1/shops/" + encodeURIComponent(shopId);
+export const endpoint = base + "/v1/shops/" + encodeURIComponent(shopId);
 
 async function request(path: string) {
   const controller = new AbortController();

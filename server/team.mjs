@@ -23,7 +23,7 @@ export async function team(tx, shop, user, patch) {
       await audit();
       return { revoked: true };
     }
-    if (!["owner", "catalog", "staff", "remove"].includes(role)) throw new RequestError(400);
+    if (!["owner", "catalog", "staff", "fulfillment", "support", "remove"].includes(role)) throw new RequestError(400);
     const { rows: [account] } = await tx.query("SELECT id FROM accounts WHERE email=$1", [email]);
     if (!account) throw new RequestError(404);
     if (account.id === user) throw new RequestError(403);

@@ -33,6 +33,13 @@ try {
   await page.getByLabel("Password", { exact: true }).fill(password);
   await page.getByText("Sign in", { exact: true }).click();
   await page.locator("#overview").waitFor();
+  await page.locator("[data-page=checkout]").click();
+  await page.locator("#provider").filter({hasText:"tracking"}).waitFor();
+  await page.locator("#rules input[name=shipping]").fill("20.50");
+  await page.locator("#rules input[name=tax]").fill("5");
+  await page.getByText("Save checkout settings").click();
+  await page.getByText("Checkout settings saved.",{exact:true}).waitFor();
+  checks.push(await checkPage(page, "Checkout settings"));
   await page.locator("[data-page=catalog]").click();
   checks.push(await checkPage(page, "Inventory"));
   await page.locator("#newProduct").click();
@@ -88,6 +95,13 @@ try {
   await guest.getByText("Activate staff account").click();
   await guest.locator("#login").waitFor();
   await guest.close();
+  await page.locator("#newShop").click();
+  await page.locator("#shopForm [name=name]").fill("Second shop");
+  await page.locator("#shopForm [name=slug]").fill("second-shop");
+  await page.getByText("Create and open").click();
+  await page.locator("#title").filter({hasText:"Second shop"}).waitFor();
+  assert.equal(await page.locator("#count").innerText(),"0");
+  assert.match(await page.locator("#storeLink").getAttribute("href"),/shop=second-shop/);
   await page.getByText("Sign out").click();
   await page.locator("#login").waitFor();
   verifyChecks(checks);

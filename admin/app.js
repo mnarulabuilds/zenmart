@@ -1,5 +1,6 @@
+import { merchantOrders } from "./orders.js";
 import { catalogUI, readImage } from "./catalog.js";
-let summary, logo;
+let summary, logo, storefront;
 let inviteCode = new URLSearchParams(window.location.hash.slice(1)).get("invite");
 if (inviteCode) {
   window.history.replaceState(null, "", window.location.pathname);
@@ -84,6 +85,8 @@ function clearInvite() {
 }
 function reset() {
   clearInvite();
+  byId("shopDialog").close();
+  sales.reset();
   catalog.reset();
   summary = logo = undefined;
   token = shop = live = draft = history = products = money = undefined;
@@ -105,10 +108,12 @@ const catalog = catalogUI({ byId, node, request, endpoint, run,
     preview();
   },
 });
+const sales = merchantOrders({ byId,node,run,request,endpoint,format:minor=>money.format(minor/100) });
 const canLeave = () => !dirty || window.confirm("Discard unsaved edits?");
 window.onbeforeunload = event => { if (dirty) event.preventDefault(); };
 
 function page(name) {
+  sales.open(name);
   for (const button of pages) {
     const active = button.dataset.page === name;
     byId(button.dataset.page).hidden = !active;
@@ -130,7 +135,10 @@ byId("login").onsubmit = run(async event => {
   byId("reveal").checked = false;
   token = (await request("session", "POST", credentials)).token;
   try {
-    const { memberships } = await request("me");
+    const account = await request("me");
+    const { memberships } = account;
+    storefront = account.storefront;
+    byId("newShop").hidden = !memberships.some(m=>m.role==="owner");
     if (!memberships.length) throw new Error("This account has no store access.");
     byId("shop").replaceChildren(...memberships.map(m => node("option", m.shop_id)));
     await load(memberships[0].shop_id);
@@ -169,6 +177,9 @@ async function load(id, section = "overview") {
     owner && request(root + "members"),
   ]);
   shop = id;
+  const url = new URL("/",storefront);
+  url.searchParams.set("shop",shop);
+  byId("storeLink").href=url.toString();
   live = settings;
   summary = items;
   products = items.items;
@@ -183,6 +194,7 @@ async function load(id, section = "overview") {
   byId("customize").textContent = owner ? "Edit storefront" : "View storefront";
   byId("add").reset();
   clearInvite();
+  sales.init(settings.role);
   catalog.init(summary, settings.role);
   renderMembers(members || []);
   overview();
@@ -353,7 +365,7 @@ function renderMembers(rows) {
     const line = node("div", null, "line");
     line.append(node("strong", m.email), node("span", m.role + (m.self ? " (you)" : "")));
     if (!m.self) {
-      for (const role of ["staff","catalog","owner","remove"].filter(r => r !== m.role)) {
+      for (const role of ["staff","catalog","support","fulfillment","owner","remove"].filter(r => r !== m.role)) {
         const button = node("button", role === "remove" ? "Remove" : "Make " + role);
         button.setAttribute("aria-label", button.textContent + " · " + m.email);
         button.onclick = run(async () => {
@@ -396,4 +408,26 @@ byId("invite").onsubmit = run(async event => {
     return "Private link ready for " + email + ".";
   }
   return "Invitation canceled.";
+});
+
+byId("newShop").onclick=()=>{
+  if(!canLeave()) return;
+  byId("shopError").textContent="";
+  byId("shopForm").reset();
+  byId("shopDialog").showModal();
+};
+byId("closeShop").onclick=()=>byId("shopDialog").close();
+byId("shopForm").onsubmit=run(async event=>{
+  const fields=event.target.elements;
+  try {
+    const {id}=await request("shops","POST",{id:fields.slug.value.trim(),name:fields.name.value.trim()});
+    byId("shopDialog").close();
+    byId("shop").append(node("option",id));
+    await load(id);
+    byId("shop").value=id;
+    return "Shop created. Add your first product under Products.";
+  } catch(error) {
+    byId("shopError").textContent=error.message;
+    throw error;
+  }
 });
